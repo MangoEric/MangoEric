@@ -1,1 +1,1 @@
-<a href="https://mangoeric.dev/" target="_blank">🥭MangoEric.dev</a> <p/>
+
