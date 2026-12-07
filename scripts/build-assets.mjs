@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // Draws the animated pixel-art SVGs in assets/ that README.md shows.
 //
-// Every image sits on one grid: 280 art pixels span the README, and an image
-// N art pixels wide is shown at N/280 of that width, so the pixels match from
+// Every image sits on one grid: 336 art pixels span the README, and an image
+// N art pixels wide is shown at N/336 of that width, so the pixels match from
 // image to image. Text comes from the bitmap font below, so it looks the same
 // on every computer. The animations are CSS inside each SVG; they stop for
 // visitors whose system asks for reduced motion.
@@ -14,8 +14,8 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const OUT = join(dirname(fileURLToPath(import.meta.url)), "..", "assets");
-const W = 280; // art pixels across the README
-const PX = 3; // CSS pixels per art pixel in each SVG's own size
+const W = 336; // art pixels across the README
+const PX = 2.5; // CSS pixels per art pixel in each SVG's own size
 
 // Sweetie 16 by GrafxKid, plus pink, scarlet and brown.
 const C = {
@@ -449,14 +449,14 @@ const PINE = ["..k..", ".kkk.", "..k..", ".kkk.", "kkkkk", ".kkk.", "kkkkk", "..
 // ---------------------------------------------------------------------------
 
 function hero() {
-  const H = 112;
-  const G = 92; // first row of ground
+  const H = 100;
+  const G = 82; // first row of ground
   const rand = rng(20230301);
 
   const title = "JONGYOUNG KO";
   const tw = textWidth(title, { scale: 2, gap: 2 });
   const tx = Math.round((W - tw) / 2);
-  const ty = 16;
+  const ty = 13;
   const sub1 = [["SOFTWARE ENGINEER", C.white]];
   const s1w = runsWidth(sub1);
   const s1x = Math.round((W - s1w) / 2);
@@ -464,28 +464,28 @@ function hero() {
   // the mango's thought bubble, up and to the right of its head
   const thoughts = ["AI...", "AGENT...", "AI AGENT!"];
   const bw = Math.max(...thoughts.map((t) => textWidth(t, { bold: true }))) + 16;
-  const [bx, by, bh] = [70, 46, 14];
+  const [bx, by, bh] = [88, 42, 14];
   const keepClear = [
     [tx - 6, ty - 6, tw + 12, 27],
-    [s1x - 4, 31, s1w + 8, 14],
-    [bx - 6, by - 5, bw + 11, bh + 24],
-    [0, 0, 74, 16],
-    [W - 40, 0, 40, 16],
+    [s1x - 4, 28, s1w + 8, 14],
+    [bx - 14, by - 5, bw + 19, bh + 24],
+    [0, 0, 74, 15],
+    [W - 40, 0, 40, 15],
   ];
   const isClear = (x, y) => keepClear.every(([a, b, w, h]) => x < a || y < b || x >= a + w || y >= b + h);
 
   // sky, sun
   const sky = new Layer(W, H);
   const stops = [
-    [0, C.ink], [55, C.ink], [59, C.navy], [63, C.navy], [67, C.plum],
-    [71, C.plum], [76, C.red], [80, C.red], [85, C.orange], [G, C.orange],
+    [0, C.ink], [46, C.ink], [50, C.navy], [54, C.navy], [58, C.plum],
+    [62, C.plum], [66, C.red], [70, C.red], [74, C.orange], [G, C.orange],
   ];
   for (let y = 0; y < G; y++) for (let x = 0; x < W; x++) sky.set(x, y, band(x, y, stops));
-  const [sunX, sunY, sunR] = [140, 87, 16];
+  const [sunX, sunY, sunR] = [W / 2, 78, 14];
   for (let y = sunY - sunR; y < G; y++) {
     for (let x = sunX - sunR; x <= sunX + sunR; x++) {
       if ((x + 0.5 - sunX) ** 2 + (y + 0.5 - sunY) ** 2 > sunR * sunR) continue;
-      if ([80, 83, 86, 88, 90].includes(y)) continue;
+      if ([71, 74, 76, 78, 80].includes(y)) continue;
       sky.set(x, y, C.yellow);
     }
   }
@@ -496,7 +496,7 @@ function hero() {
   const placed = [];
   for (let i = 0; i < 2000 && placed.length < 44; i++) {
     const x = 3 + Math.floor(rand() * (W - 6));
-    const y = 3 + Math.floor(rand() * 50);
+    const y = 3 + Math.floor(rand() * 42);
     if (!isClear(x, y) || placed.some(([a, b]) => Math.abs(a - x) + Math.abs(b - y) < 9)) continue;
     placed.push([x, y]);
     const k = placed.length % 5;
@@ -511,12 +511,15 @@ function hero() {
 
   // clouds, mountains, hills and ground scroll at their own speeds
   const clouds = new Layer(W * 2, H);
-  for (const [x, y, i] of [[16, 59, 0], [96, 66, 1], [170, 58, 1], [224, 64, 0]]) {
+  for (const [x, y, i] of [[18, 50, 0], [112, 57, 1], [196, 49, 1], [268, 55, 0]]) {
     for (const off of [0, W]) clouds.draw(x + off, y, CLOUDS[i], { o: C.orange, r: C.red, p: C.plum });
   }
 
   const far = new Layer(W * 2, H);
-  const peaks = [[16, 13, 0.85], [55, 17, 0.7], [97, 10, 0.9], [139, 14, 0.8], [183, 10, 1], [224, 18, 0.7], [262, 11, 0.9]];
+  const peaks = [
+    [16, 11, 0.85], [58, 14, 0.7], [100, 8, 0.9], [146, 12, 0.8],
+    [190, 8, 1], [232, 15, 0.7], [276, 9, 0.9], [314, 12, 0.8],
+  ];
   for (let x = 0; x < W * 2; x++) {
     let h = 3;
     for (const [p, ph, s] of peaks) {
@@ -531,7 +534,7 @@ function hero() {
   const hills = new Layer(W + HT, H);
   const hillTop = (x) => {
     const t = ((x % HT) / HT) * Math.PI * 2;
-    return G - Math.round(6 + 3 * Math.sin(t) + 2 * Math.sin(2 * t + 1.3));
+    return G - Math.round(5 + 2.5 * Math.sin(t) + 1.5 * Math.sin(2 * t + 1.3));
   };
   for (let x = 0; x < W + HT; x++) for (let y = hillTop(x); y < G; y++) hills.set(x, y, C.navy);
   for (const off of [0, HT, HT * 2]) {
@@ -563,7 +566,7 @@ function hero() {
   }
 
   // the hero, and a shadow that stays put while the ground slides by
-  const hx = 46;
+  const hx = 52;
   const hy = G - 24;
   const walk = [new Layer(W, H), new Layer(W, H)];
   walk.forEach((L, i) => {
@@ -573,24 +576,25 @@ function hero() {
 
   // text
   const fg = new Layer(W, H);
-  runs(fg, 6, 5, [["1P", C.orange], [" ", null], ["MANGOERIC", C.white]]);
-  for (let i = 0; i < 3; i++) fg.draw(W - 6 - 25 + i * 9, 5, HEART, { s: C.scarlet, w: C.white });
+  runs(fg, 6, 4, [["1P", C.orange], [" ", null], ["MANGOERIC", C.white]]);
+  for (let i = 0; i < 3; i++) fg.draw(W - 6 - 25 + i * 9, 4, HEART, { s: C.scarlet, w: C.white });
   titleText(fg, tx, ty, title);
-  runs(fg, s1x, 35, sub1);
+  runs(fg, s1x, 31, sub1);
 
   // thought bubble: a cloud with puffs that lead down to the leaf; the words take turns
-  const B = new Layer(bw + 2, bh + 16);
-  B.rect(4, 3, bw - 6, bh - 4, C.white);
+  const ox = 12; // room left of the bubble for the puffs
+  const B = new Layer(bw + ox + 2, bh + 16);
+  B.rect(ox + 4, 3, bw - 6, bh - 4, C.white);
   for (let x = 5; x <= bw - 3; x += 6) {
-    disc(B, x, 4, 3.2, C.white);
-    disc(B, x + 3, bh - 2.5, 3.2, C.white);
+    disc(B, ox + x, 4, 3.2, C.white);
+    disc(B, ox + x + 3, bh - 2.5, 3.2, C.white);
   }
-  disc(B, 4, bh / 2, 3.8, C.white);
-  disc(B, bw - 2, bh / 2, 3.8, C.white);
-  disc(B, 8, bh + 6, 2.4, C.white);
-  disc(B, 3.5, bh + 11.5, 1.5, C.white);
+  disc(B, ox + 4, bh / 2, 3.8, C.white);
+  disc(B, ox + bw - 2, bh / 2, 3.8, C.white);
+  disc(B, ox + 1, bh + 4.5, 2.4, C.white);
+  disc(B, ox - 5.5, bh + 9.5, 1.5, C.white);
   B.outline(C.ink);
-  const bubble = new Layer(W, H).blit(B, bx - 1, by - 1);
+  const bubble = new Layer(W, H).blit(B, bx - ox - 1, by - 1);
   const words = thoughts.map((t) => {
     const L = new Layer(W, H);
     text(L, bx + Math.round((bw - textWidth(t, { bold: true })) / 2), by + 3, t, C.ink, { bold: true });
@@ -599,15 +603,15 @@ function hero() {
 
   const start = new Layer(W, H);
   const ps = [["▶", C.yellow], [" ", null], ["PRESS START", C.white]];
-  runs(start, Math.round((W - runsWidth(ps)) / 2), 101, ps);
+  runs(start, Math.round((W - runsWidth(ps)) / 2), G + 7, ps);
 
   const css =
     BLINK +
     blink("t0", 2.6) +
     blink("t1", 3.4, 0.9) +
     blink("t2", 2.1, 1.6) +
-    "@keyframes s2{to{transform:translateX(-280px)}}@keyframes s1{to{transform:translateX(-140px)}}" +
-    ".cl{animation:s2 110s steps(280) infinite}.mt{animation:s2 70s steps(280) infinite}" +
+    `@keyframes s2{to{transform:translateX(-${W}px)}}@keyframes s1{to{transform:translateX(-140px)}}` +
+    `.cl{animation:s2 130s steps(${W}) infinite}.mt{animation:s2 84s steps(${W}) infinite}` +
     ".hl{animation:s1 24s steps(140) infinite}.gd{animation:s1 9s steps(140) infinite}" +
     blink("w0", 0.44) +
     blink("w1", 0.44, 0, "off") +
@@ -656,53 +660,6 @@ function titleText(L, x, y, str, scale = 2) {
       L.set(x - 2 + i, y - 2 + j, row < 7 ? C.yellow : C.orange);
     }
   }
-}
-
-// ---------------------------------------------------------------------------
-// Section headers
-// ---------------------------------------------------------------------------
-
-const ICONS = {
-  quest: {
-    rows: [".kkk.", "kyyyk", "kyyyk", ".kyk.", ".kyk.", "..k..", ".kkk.", ".kyk.", ".kkk."],
-    key: { k: C.ink, y: C.yellow },
-  },
-  files: {
-    rows: [".kkkkkkk.", "kbssskbbk", "kbsksbbbk", "kbssbbbbk", "kbbbbbbbk", "kbwwwwwbk", "kbwrrrwbk", "kbwwwwwbk", ".kkkkkkk."],
-    key: { k: C.ink, b: C.blue, s: C.silver, w: C.white, r: C.red },
-  },
-  heart: {
-    rows: ["..kk.kk..", ".ksskssk.", "kswsssssk", "ksssssssk", ".ksssssk.", "..ksssk..", "...ksk...", "....k...."],
-    key: { k: C.ink, s: C.scarlet, w: C.white },
-  },
-};
-
-function stageHeader(label, right, icon, countdown = false) {
-  const h = 16;
-  const bg = new Layer(W, h);
-  box(bg, 0, 0, W, h, { rim: C.ink, edge: C.dusk, fill: C.ink });
-  const ic = new Layer(W, h);
-  const { rows, key } = ICONS[icon];
-  ic.draw(6 + Math.floor((9 - rows[0].length) / 2), 4 - (rows.length > 7 ? 1 : 0), rows, key);
-  const lw = text(bg, 19, 5, label, C.yellow, { bold: true });
-  const parts = [bg, { layer: ic, cls: "ic" }];
-  let rightW;
-  let css = "@keyframes bob{0%{transform:translateY(0)}50%{transform:translateY(-1px)}100%{transform:translateY(-1px)}}.ic{animation:bob 1s step-end infinite}";
-  if (countdown) {
-    // 9, 8, ... 0, one a second, like an arcade continue screen
-    rightW = textWidth("0", { bold: true });
-    for (let i = 0; i < 10; i++) {
-      const d = new Layer(W, h);
-      text(d, W - 8 - rightW, 5, String(9 - i), C.yellow, { bold: true });
-      parts.push({ layer: d, cls: `d${i}` });
-    }
-    css += frames("d", 10, 1);
-  } else {
-    rightW = textWidth(right);
-    text(bg, W - 8 - rightW, 5, right, C.slate);
-  }
-  for (let x = 19 + lw + 6; x < W - 8 - rightW - 5; x += 2) bg.set(x, 8, C.dusk);
-  return svg(W, h, label, parts, css);
 }
 
 // ---------------------------------------------------------------------------
@@ -795,25 +752,27 @@ const SELECT_FILES = 3;
 const SELECT_EACH = 1.6;
 
 function saveFile({ n, title, badge, date, tagline, meta, icon, label }) {
-  const h = 42;
-  const x0 = 44;
+  const h = 34;
+  const x0 = 39;
   const frame = new Layer(W, h);
   box(frame, 0, 0, W, h, { rim: C.ink, edge: C.silver, fill: C.navy });
-  text(frame, W - 8 - textWidth(date), 8, date, C.silver);
+  text(frame, W - 8 - textWidth(date), 7, date, C.silver);
 
   // selected: brighter card, yellow edge, a cursor, and OPEN where the date was
   const hi = new Layer(W, h);
   box(hi, 0, 0, W, h, { rim: C.ink, edge: C.yellow, fill: C.blue });
-  text(hi, 37, 8, "▶", C.yellow);
+  text(hi, 33, 7, "▶", C.yellow);
   const open = [["OPEN", C.yellow, { bold: true }], [" ", null], ["▶", C.yellow]];
-  runs(hi, W - 8 - runsWidth(open), 8, open);
+  runs(hi, W - 8 - runsWidth(open), 7, open);
 
   const fg = new Layer(W, h);
-  box(fg, 6, 6, 30, 30, { rim: C.ink, edge: C.dusk, fill: C.ink });
+  box(fg, 2, 2, 30, 30, { rim: C.ink, edge: C.dusk, fill: C.ink });
   const head = [[`FILE ${n}`, C.yellow], [" ", null], [title, C.white, { bold: true }]];
-  const hw = runs(fg, x0, 8, head);
+  const hw = runs(fg, x0, 7, head);
   text(fg, x0, 19, tagline, C.white);
-  runs(fg, x0, 30, meta);
+  const mw = runsWidth(meta);
+  if (textWidth(tagline) + 8 + mw > W - 8 - x0) throw new Error(`save file line too long: ${title}`);
+  runs(fg, W - 8 - mw, 19, meta);
 
   const parts = [frame, { layer: hi, cls: "hi" }, fg];
   const cycle = SELECT_FILES * SELECT_EACH;
@@ -824,15 +783,15 @@ function saveFile({ n, title, badge, date, tagline, meta, icon, label }) {
     const b = new Layer(W, h);
     const bw = textWidth(badge.text) + 4;
     const bx = x0 + hw + 5;
-    b.rect(bx + 1, 7, bw - 2, 9, badge.color);
-    b.rect(bx, 8, bw, 7, badge.color);
-    text(b, bx + 2, 8, badge.text, C.ink);
+    b.rect(bx + 1, 6, bw - 2, 9, badge.color);
+    b.rect(bx, 7, bw, 7, badge.color);
+    text(b, bx + 2, 7, badge.text, C.ink);
     parts.push({ layer: b, cls: "bd" });
     css += "@keyframes bd{0%{opacity:1}75%{opacity:0}100%{opacity:0}}.bd{animation:bd 1.6s step-end infinite}";
   }
   icon.frames.forEach((S, i) => {
     const L = new Layer(W, h);
-    L.blit(S, 9, 9);
+    L.blit(S, 5, 5);
     parts.push({ layer: L, cls: `i${i}` });
   });
   css += frames("i", icon.frames.length, icon.each);
@@ -843,7 +802,7 @@ function saveFile({ n, title, badge, date, tagline, meta, icon, label }) {
 
 function sparkles(h) {
   const L = new Layer(W, h);
-  for (const [x, y] of [[11, 11], [30, 31]]) {
+  for (const [x, y] of [[7, 7], [26, 27]]) {
     L.set(x, y, C.white);
     for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) L.set(x + dx, y + dy, C.yellow);
   }
@@ -932,8 +891,8 @@ const BUTTON_ICONS = {
 };
 
 function button(label, iconName, { fill, light, dark, ink }) {
-  const w = 90;
-  const h = 22;
+  const w = Math.round(W * 0.31);
+  const h = 20;
   const bg = new Layer(w, h);
   box(bg, 0, 0, w, h, { rim: C.ink, edge: null, fill });
   bg.rect(2, 1, w - 4, 1, light);
@@ -943,9 +902,9 @@ function button(label, iconName, { fill, light, dark, ink }) {
   bg.rect(w - 2, 2, 1, h - 4, dark);
   const icon = BUTTON_ICONS[iconName];
   bg.draw(7, Math.round((h - 1 - icon.length) / 2), icon, { k: ink, c: fill, w: fill });
-  text(bg, 7 + icon[0].length + 5, 7, label, ink, { bold: true });
+  text(bg, 7 + icon[0].length + 5, 6, label, ink, { bold: true });
   const arrow = new Layer(w, h);
-  text(arrow, w - 11, 7, "▶", ink);
+  text(arrow, w - 11, 6, "▶", ink);
   return svg(w, h, label, [bg, { layer: arrow, cls: "ar" }], BLINK + blink("ar", 1));
 }
 
@@ -953,17 +912,14 @@ function button(label, iconName, { fill, light, dark, ink }) {
 
 const files = {
   "hero.svg": hero(),
-  "stage-quest.svg": stageHeader("QUEST LOG", "STAGE 1", "quest"),
   "quest-log.svg": questLog(),
-  "stage-files.svg": stageHeader("SAVE FILES", "STAGE 2", "files"),
-  "stage-continue.svg": stageHeader("CONTINUE?", "", "heart", true),
   "file-passbaton.svg": saveFile({
     n: 1,
     title: "PassBaton",
     badge: { text: "NEW", color: C.orange },
     date: "2026.12",
     tagline: "Security checkup for AI-built apps",
-    meta: [["SOLO", C.cyan], [" · ", C.silver], ["passbaton.dev", C.cyan]],
+    meta: [["SOLO", C.cyan]],
     icon: { frames: [0, 45, 90, 135].map(baton), each: 0.15, extra: sparkles, css: BLINK + blink("sp", 0.9) },
     label: "File 1: PassBaton, 2026.12. Security checkup for AI-built apps. Solo project, passbaton.dev",
   }),
@@ -973,16 +929,16 @@ const files = {
     badge: { text: "LIVE", color: C.green },
     date: "2026.09",
     tagline: "Salary rank & take-home pay in Korea",
-    meta: [["SOLO", C.cyan], [" · ", C.silver], ["ohmysalary.bid", C.cyan]],
+    meta: [["SOLO", C.cyan]],
     icon: { frames: [6, 4, 1, 4].map(coin), each: 0.18 },
     label: "File 2: ohMySalary, 2026.09. Salary rank and take-home pay in Korea. Solo project, live at ohmysalary.bid",
   }),
   "file-doculink.svg": saveFile({
     n: 3,
     title: "DocuLink",
-    date: "2024",
+    date: "Codegeist 2024",
     tagline: "Confluence page links as a live graph",
-    meta: [["TEAM OF 5", C.cyan], [" · ", C.silver], ["Atlassian Codegeist 2024", C.cyan]],
+    meta: [["TEAM OF 5", C.cyan]],
     icon: { frames: [0, 1, 2].map(docs), each: 0.6 },
     label: "File 3: DocuLink, 2024. Confluence page links as a live graph. Team of five, Atlassian Codegeist 2024",
   }),
