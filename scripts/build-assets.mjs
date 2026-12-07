@@ -8,8 +8,11 @@
 // visitors whose system asks for reduced motion.
 //
 //   node scripts/build-assets.mjs
+//
+// It also stamps each image link in README.md with a hash of the image.
 
-import { mkdirSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -668,12 +671,13 @@ function titleText(L, x, y, str, scale = 2) {
 // the README, so its pixels are finer than the title screen's.
 // ---------------------------------------------------------------------------
 
-const CW = 282;
+const CW = 220;
 const TAB_H = 13;
-const CARD_H = 40;
-// The gap a line break leaves between images stacked in the right column,
-// in art pixels; the left column leaves the same gap so the two line up.
-const COL_GAP = 4;
+const CARD_H = 45;
+// The gap a line break leaves between images stacked in the right column
+// (about 6 CSS pixels), in art pixels; the left column leaves the same gap so
+// the two columns line up.
+const COL_GAP = 3;
 
 const TAB_ICONS = {
   quest: {
@@ -798,26 +802,31 @@ function saveFile({ n, title, badge, date, tagline, meta, icon, label }) {
   const h = CARD_H;
   const x0 = 39;
   const room = CW - 8 - x0;
+  const [r1, r2, r3] = [8, 20, 32];
   const frame = new Layer(CW, h);
   box(frame, 0, 0, CW, h, { rim: C.ink, edge: C.silver, fill: C.navy });
-  text(frame, CW - 8 - textWidth(date), 6, date, C.silver);
+  text(frame, CW - 8 - textWidth(date), r1, date, C.silver);
 
   // selected: brighter card, yellow edge, a cursor, and OPEN where the date was
   const hi = new Layer(CW, h);
   box(hi, 0, 0, CW, h, { rim: C.ink, edge: C.yellow, fill: C.blue });
-  text(hi, 33, 6, "▶", C.yellow);
+  text(hi, 33, r1, "▶", C.yellow);
   const open = [["OPEN", C.yellow, { bold: true }], [" ", null], ["▶", C.yellow]];
-  runs(hi, CW - 8 - runsWidth(open), 6, open);
+  runs(hi, CW - 8 - runsWidth(open), r1, open);
 
   const fg = new Layer(CW, h);
-  box(fg, 2, 5, 30, 30, { rim: C.ink, edge: C.dusk, fill: C.ink });
-  const head = [[`FILE ${n}`, C.yellow], [" ", null], [title, C.white, { bold: true }]];
-  for (const [w, what] of [[textWidth(tagline), tagline], [runsWidth(meta), meta.map((m) => m[0]).join("")]]) {
-    if (w > room) throw new Error(`save file line too long: ${what}`);
-  }
-  const hw = runs(fg, x0, 6, head);
-  text(fg, x0, 17, tagline, C.white);
-  runs(fg, x0, 28, meta);
+  box(fg, 2, 7, 30, 30, { rim: C.ink, edge: C.dusk, fill: C.ink });
+  const tw = textWidth(title, { bold: true });
+  const badgeW = badge ? textWidth(badge.text) + 4 : 0;
+  const lines = [
+    [tw + (badge ? 5 + badgeW : 0) + 8 + Math.max(textWidth(date), runsWidth(open)), title],
+    [textWidth(tagline), tagline],
+    [runsWidth(meta), meta.map((m) => m[0]).join("")],
+  ];
+  for (const [w, what] of lines) if (w > room) throw new Error(`save file line too long: ${what}`);
+  text(fg, x0, r1, title, C.white, { bold: true });
+  text(fg, x0, r2, tagline, C.white);
+  runs(fg, x0, r3, meta);
 
   const parts = [frame, { layer: hi, cls: "hi" }, fg];
   const cycle = SELECT_FILES * SELECT_EACH;
@@ -826,16 +835,15 @@ function saveFile({ n, title, badge, date, tagline, meta, icon, label }) {
     `.hi{opacity:0;animation:hi ${cycle}s step-end ${(n - 1) * SELECT_EACH}s infinite}`;
   if (badge) {
     const b = new Layer(CW, h);
-    const bw = textWidth(badge.text) + 4;
-    const bx = x0 + hw + 5;
-    b.rect(bx + 1, 5, bw - 2, 9, badge.color);
-    b.rect(bx, 6, bw, 7, badge.color);
-    text(b, bx + 2, 6, badge.text, C.ink);
+    const bx = x0 + tw + 5;
+    b.rect(bx + 1, r1 - 1, badgeW - 2, 9, badge.color);
+    b.rect(bx, r1, badgeW, 7, badge.color);
+    text(b, bx + 2, r1, badge.text, C.ink);
     parts.push({ layer: b, cls: "bd" });
     css += "@keyframes bd{0%{opacity:1}75%{opacity:0}100%{opacity:0}}.bd{animation:bd 1.6s step-end infinite}";
   }
   // the icon sits in the middle of its 26 x 26 well
-  const place = (S) => new Layer(CW, h).blit(S, 4 + Math.floor((26 - S.w) / 2), 7 + Math.floor((26 - S.h) / 2));
+  const place = (S) => new Layer(CW, h).blit(S, 4 + Math.floor((26 - S.w) / 2), 9 + Math.floor((26 - S.h) / 2));
   if (icon.frames.length === 1) {
     parts.push(place(icon.frames[0]));
   } else {
@@ -866,21 +874,23 @@ function questLog() {
   const indent = 10; // room for the ▶ marker
   const rows = [
     {
-      head: [["MAIN QUEST", C.yellow, { bold: true }], [" · ", C.silver], ["SOFTWARE ENGINEER", C.white]],
+      head: [["MAIN QUEST", C.yellow, { bold: true }]],
+      sub: [["SOFTWARE ENGINEER", C.white]],
       right: "2023.03 ~",
       icon: monitorIcon(),
     },
-    { quest: [["AI Marketing Agent", C.white], [" · ~90 ad-platform tools", C.silver]] },
-    { quest: [["Hospital search & booking agent", C.white], [" · 118-case evals", C.silver]] },
-    { quest: [["Consultation chatbot & knowledge service", C.white], [" · RAG", C.silver]] },
+    { quest: [["AI Marketing Agent", C.white]] },
+    { quest: [["Hospital search & booking agent", C.white]] },
+    { quest: [["Hospital chatbot & knowledge service", C.white]] },
     { divider: true },
     { head: [["SIDE QUEST", C.cyan, { bold: true }]], right: "2024.07 ~ 2025.04" },
-    { quest: [["Beyond_Imagination", C.white], [" · team side project", C.silver]] },
+    { quest: [["Beyond_Imagination", C.white], [" · side project", C.silver]] },
     { divider: true },
     { head: [["PROLOGUE", C.pink, { bold: true }]], right: "2013 ~ 2022" },
-    { quest: [["B.S. Microbiology → Abbott Diagnostics QC", C.white]] },
+    { quest: [["B.S. Microbiology", C.white]] },
+    { quest: [["QC at Abbott Diagnostics", C.white]] },
   ];
-  const heightOf = (r) => (r.divider ? 7 : r.icon ? 19 : r.head ? 12 : 11);
+  const heightOf = (r) => (r.divider ? 7 : r.icon ? 22 : r.head ? 13 : 12);
   const content = rows.reduce((sum, r) => sum + heightOf(r), 0);
   // the panel ends level with the third save file in the right column
   const panelH = 3 * CARD_H + 2 * COL_GAP;
@@ -904,9 +914,12 @@ function questLog() {
     let x = pad + (r.quest ? indent : 0);
     let ty = r.y;
     if (r.icon) {
-      bg.blit(r.icon, pad - 1, r.y);
+      // the emblem, with the quest's name and the job on two lines beside it
+      bg.blit(r.icon, pad - 1, r.y + 1);
       x = pad + r.icon.w + 4;
-      ty = r.y + 4; // centred on the icon
+      ty = r.y;
+      if (runsWidth(r.sub) > CW - pad - x) throw new Error("quest log line too long: " + r.sub[0][0]);
+      runs(bg, x, r.y + 10, r.sub);
     }
     const room = CW - pad - x - (r.right ? textWidth(r.right) + 8 : 0);
     if (runsWidth(segs) > room) throw new Error(`quest log line too long: ${segs.map((p) => p[0]).join("")}`);
@@ -915,8 +928,8 @@ function questLog() {
     if (r.quest) text(bg, pad + 2, r.y, "▶", C.orange);
   }
   const label =
-    "Quest log. Main quest, software engineer since 2023.03: AI Marketing Agent (about 90 ad-platform tools), " +
-    "hospital search and booking agent (118-case evals), consultation chatbot and knowledge service (RAG). " +
+    "Quest log. Main quest, software engineer since 2023.03: AI Marketing Agent, " +
+    "hospital search and booking agent, hospital chatbot and knowledge service. " +
     "Side quest, 2024.07 to 2025.04: Beyond_Imagination, a team side project. " +
     "Prologue, 2013 to 2022: B.S. in microbiology, then QC at Abbott Diagnostics.";
   return svg(CW, h, label, [bg]);
@@ -961,7 +974,7 @@ const files = {
     title: "PassBaton",
     badge: { text: "NEW", color: C.orange },
     date: "2026.12",
-    tagline: "Security checkup for AI-built apps",
+    tagline: "Checkup for AI-built apps",
     meta: [["SOLO", C.cyan], [" · ", C.silver], ["passbaton.dev", C.cyan]],
     icon: { frames: [pixelIcon(PASSBATON_ICON)] },
     label: "File 1: PassBaton, 2026.12. Security checkup for AI-built apps. Solo project, passbaton.dev",
@@ -971,7 +984,7 @@ const files = {
     title: "ohMySalary",
     badge: { text: "LIVE", color: C.green },
     date: "2026.09",
-    tagline: "Salary rank & take-home pay in Korea",
+    tagline: "Salary rank & take-home pay",
     meta: [["SOLO", C.cyan], [" · ", C.silver], ["ohmysalary.bid", C.cyan]],
     icon: { frames: [pixelIcon(OHMYSALARY_ICON)] },
     label: "File 2: ohMySalary, 2026.09. Salary rank and take-home pay in Korea. Solo project, live at ohmysalary.bid",
@@ -980,8 +993,8 @@ const files = {
     n: 3,
     title: "DocuLink",
     date: "2024",
-    tagline: "Confluence page links as a live graph",
-    meta: [["TEAM OF 5", C.cyan], [" · ", C.silver], ["Atlassian Codegeist 2024", C.cyan]],
+    tagline: "Confluence links as a graph",
+    meta: [["TEAM OF 5", C.cyan], [" · ", C.silver], ["Codegeist 2024", C.cyan]],
     icon: { frames: [0, 1, 2].map(docs), each: 0.6 },
     label: "File 3: DocuLink, 2024. Confluence page links as a live graph. Team of five, Atlassian Codegeist 2024",
   }),
@@ -995,3 +1008,15 @@ for (const [name, content] of Object.entries(files)) {
   writeFileSync(join(OUT, name), content);
   console.log(`${name.padEnd(22)} ${(content.length / 1024).toFixed(1).padStart(5)} KB`);
 }
+
+// GitHub caches each image for a few minutes, file by file, so right after a
+// push the page can mix old and new images. A content hash in every image
+// link makes each change a new address.
+const readme = join(OUT, "..", "README.md");
+const hash = (str) => createHash("sha1").update(str).digest("hex").slice(0, 8);
+writeFileSync(
+  readme,
+  readFileSync(readme, "utf8").replace(/src="assets\/([\w-]+\.svg)(\?v=\w+)?"/g, (whole, name) =>
+    files[name] ? `src="assets/${name}?v=${hash(files[name])}"` : whole,
+  ),
+);
