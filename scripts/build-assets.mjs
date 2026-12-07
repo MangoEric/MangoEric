@@ -663,67 +663,110 @@ function titleText(L, x, y, str, scale = 2) {
 }
 
 // ---------------------------------------------------------------------------
-// Save files: one per project
+// Two columns under the title screen: the quest log on the left, the save
+// files on the right. Each column is CW art pixels wide and shown at 48.5% of
+// the README, so its pixels are finer than the title screen's.
 // ---------------------------------------------------------------------------
 
-/** A relay baton at the given angle, with rounded ends. */
-function baton(deg) {
-  const S = new Layer(24, 24);
-  const t = (deg * Math.PI) / 180;
-  const [ca, sa] = [Math.cos(t), Math.sin(t)];
-  const half = 9.5;
-  const r = 2.4;
-  for (let y = 0; y < 24; y++) {
-    for (let x = 0; x < 24; x++) {
-      const dx = x + 0.5 - 12;
-      const dy = y + 0.5 - 12;
-      const u = dx * ca + dy * sa;
-      const v = -dx * sa + dy * ca;
-      const end = Math.abs(u) - (half - r);
-      if (end > 0 ? end * end + v * v > r * r : Math.abs(v) > r) continue;
-      const cap = Math.abs(u) > half - 4;
-      const band = Math.abs(u) < 1.2;
-      const top = v < -1;
-      S.set(x, y, cap || band ? (top ? C.white : C.yellow) : top ? C.yellow : v > 1.2 ? C.red : C.orange);
-    }
-  }
-  return S.outline(C.ink);
+const CW = 282;
+const TAB_H = 13;
+const CARD_H = 40;
+// The gap a line break leaves between images stacked in the right column,
+// in art pixels; the left column leaves the same gap so the two line up.
+const COL_GAP = 4;
+
+const TAB_ICONS = {
+  quest: {
+    rows: [".kkk.", "kyyyk", "kyyyk", ".kyk.", ".kyk.", "..k..", ".kkk.", ".kyk.", ".kkk."],
+    key: { k: C.ink, y: C.yellow },
+  },
+  files: {
+    rows: [".kkkkkkk.", "kbssskbbk", "kbsksbbbk", "kbssbbbbk", "kbbbbbbbk", "kbwwwwwbk", "kbwrrrwbk", "kbwwwwwbk", ".kkkkkkk."],
+    key: { k: C.ink, b: C.blue, s: C.silver, w: C.white, r: C.red },
+  },
+};
+
+/** A tab: icon, label, a dotted rule and a note on the right, at row y. */
+function drawTab(L, y, label, right, icon) {
+  box(L, 0, y, L.w, TAB_H, { rim: C.ink, edge: C.dusk, fill: C.ink });
+  const { rows, key } = TAB_ICONS[icon];
+  L.draw(6 + Math.floor((9 - rows[0].length) / 2), y + 2, rows, key);
+  const lw = text(L, 19, y + 3, label, C.yellow, { bold: true });
+  const rw = textWidth(right);
+  text(L, L.w - 8 - rw, y + 3, right, C.slate);
+  for (let x = 19 + lw + 6; x < L.w - 8 - rw - 5; x += 2) L.set(x, y + 6, C.dusk);
 }
 
-/** A coin seen from the front (rx 6) down to edge-on (rx 1). */
-function coin(rx) {
-  const S = new Layer(24, 24);
-  const [cx, cy, ry] = [12, 7.5, 6];
-  for (let y = 0; y < 24; y++) {
-    for (let x = 0; x < 24; x++) {
-      const dx = (x + 0.5 - cx) / rx;
-      const dy = (y + 0.5 - cy) / ry;
-      const d2 = dx * dx + dy * dy;
-      if (d2 > 1) continue;
-      let c;
-      if (rx <= 2) c = dx < 0 ? C.yellow : C.orange; // edge-on
-      else if (d2 > 0.55) c = dx > 0.2 ? C.red : C.orange; // rim
-      else c = dx < -0.2 && dy < 0 ? C.white : C.yellow; // face
-      S.set(x, y, c);
-    }
-  }
-  if (rx > 3) S.rect(12, 5, 1, 5, C.orange); // emblem
-  S.outline(C.ink);
-  // three stacks of coins below, short to tall
-  for (const [x, n] of [[2, 1], [9, 2], [16, 3]]) {
-    for (let i = 0; i < n; i++) {
-      const y = 21 - i * 2;
-      S.rect(x + 1, y, 5, 1, C.orange);
-      S.rect(x + 1, y - 1, 5, 1, C.yellow);
-    }
-    const top = 21 - (n - 1) * 2 - 1;
-    S.rect(x, top - 1, 7, 1, C.ink);
-    S.rect(x, 22, 7, 1, C.ink);
-    S.rect(x, top, 1, 22 - top, C.ink);
-    S.rect(x + 6, top, 1, 22 - top, C.ink);
-  }
-  return S;
+function filesTab() {
+  const L = new Layer(CW, TAB_H);
+  drawTab(L, 0, "SAVE FILES", "STAGE 2", "files");
+  return svg(CW, TAB_H, "Save files", [L]);
 }
+
+// The projects' own icons, pixelated: rendered 8x larger, then each 8x8 block
+// took its most common colour. Sources: passbaton-home/brand/mark.svg and
+// OhMySalary/src/app/icon.svg.
+const PASSBATON_ICON = {
+  rows: [
+    "....aaaaaaaaaaaaaaaa....",
+    "..aaaaaaaaaaaaaaaaaaaa..",
+    ".aaaaaaaaaaaaaaaaaaaaaa.",
+    ".aaaaaaaaaaaaaaaaaaaaaa.",
+    "aaaaaaaaaaaaaaaaaaaaaaaa",
+    "aaaaaaaaaaaaaaaaaaaaaaaa",
+    "aaaaaaaaaaaaaaaaakkaaaaa",
+    "aaaaaaaaaaaaaaaakkkkaaaa",
+    "aaaaaaaaaaaaaaakkkkkaaaa",
+    "aaaaaaakkaaaaakkkkkkaaaa",
+    "aaakkaakkkaaakkkkkkaaaaa",
+    "aaakkkaakkkaakkkkkaaaaaa",
+    "aaaakkkaakaakkkkkaaaaaaa",
+    "aaaaakkkaaakkkkkaaaaaaaa",
+    "aaaaaaakkakkkkkaaaaaaaaa",
+    "aaaaaaaaakkkkkkaaaaaaaaa",
+    "aaaaaaaaakkkkkaaaaaaaaaa",
+    "aaaaaaaaaakkkaaaaaaaaaaa",
+    "aaaaaaaaaaaaaaaaaaaaaaaa",
+    "aaaaaaaaaaaaaaaaaaaaaaaa",
+    "kaaaaaaaaaaaaaaaaaaaaaak",
+    "kaaaaaaaaaaaaaaaaaaaaaak",
+    ".kaaaaaaaaaaaaaaaaaaaak.",
+    ".kkkaaaaaaaaaaaaaaaakkk.",
+    "..kkkkkkkkkkkkkkkkkkkk..",
+    "....kkkkkkkkkkkkkkkk....",
+  ],
+  key: { a: "#2dd4bf", k: "#04221e" },
+};
+const OHMYSALARY_ICON = {
+  rows: [
+    "...gggggggggggggggggg...",
+    "..gggggggggggggggggggg..",
+    ".gggggggggggggggggggggg.",
+    "gggggggggggggggggggggggg",
+    "gggggggggggggggggggggggg",
+    "ggggggggggrrrrgggggggggg",
+    "ggggggggggrrrrgggggggggg",
+    "ggggggggggrrrrgggggggggg",
+    "ggggggggggrrrrgggggggggg",
+    "ggggggggggrrrrggssssgggg",
+    "ggggggggggrrrrggssssgggg",
+    "gggggggggggrrgggssssgggg",
+    "ggggssssgggrrgggssssgggg",
+    "ggggssssgggrrgggssssgggg",
+    "ggggssssggggggggssssgggg",
+    "ggggssssggggggggssssgggg",
+    "ggggssssgggrrrggssssgggg",
+    "ggggssssggrrrrggssssgggg",
+    "ggggssssggrrrrggssssgggg",
+    "gggggssggggggggggssggggg",
+    "gggggggggggggggggggggggg",
+    ".gggggggggggggggggggggg.",
+    "..gggggggggggggggggggg..",
+    "...gggggggggggggggggg...",
+  ],
+  key: { g: "#13261f", s: "#8fa89a", r: "#e8665b" },
+};
+const pixelIcon = ({ rows, key }) => new Layer(rows[0].length, rows.length).draw(0, 0, rows, key);
 
 /** Three linked pages; the active one glows. */
 function docs(active) {
@@ -752,27 +795,29 @@ const SELECT_FILES = 3;
 const SELECT_EACH = 1.6;
 
 function saveFile({ n, title, badge, date, tagline, meta, icon, label }) {
-  const h = 34;
+  const h = CARD_H;
   const x0 = 39;
-  const frame = new Layer(W, h);
-  box(frame, 0, 0, W, h, { rim: C.ink, edge: C.silver, fill: C.navy });
-  text(frame, W - 8 - textWidth(date), 7, date, C.silver);
+  const room = CW - 8 - x0;
+  const frame = new Layer(CW, h);
+  box(frame, 0, 0, CW, h, { rim: C.ink, edge: C.silver, fill: C.navy });
+  text(frame, CW - 8 - textWidth(date), 6, date, C.silver);
 
   // selected: brighter card, yellow edge, a cursor, and OPEN where the date was
-  const hi = new Layer(W, h);
-  box(hi, 0, 0, W, h, { rim: C.ink, edge: C.yellow, fill: C.blue });
-  text(hi, 33, 7, "▶", C.yellow);
+  const hi = new Layer(CW, h);
+  box(hi, 0, 0, CW, h, { rim: C.ink, edge: C.yellow, fill: C.blue });
+  text(hi, 33, 6, "▶", C.yellow);
   const open = [["OPEN", C.yellow, { bold: true }], [" ", null], ["▶", C.yellow]];
-  runs(hi, W - 8 - runsWidth(open), 7, open);
+  runs(hi, CW - 8 - runsWidth(open), 6, open);
 
-  const fg = new Layer(W, h);
-  box(fg, 2, 2, 30, 30, { rim: C.ink, edge: C.dusk, fill: C.ink });
+  const fg = new Layer(CW, h);
+  box(fg, 2, 5, 30, 30, { rim: C.ink, edge: C.dusk, fill: C.ink });
   const head = [[`FILE ${n}`, C.yellow], [" ", null], [title, C.white, { bold: true }]];
-  const hw = runs(fg, x0, 7, head);
-  text(fg, x0, 19, tagline, C.white);
-  const mw = runsWidth(meta);
-  if (textWidth(tagline) + 8 + mw > W - 8 - x0) throw new Error(`save file line too long: ${title}`);
-  runs(fg, W - 8 - mw, 19, meta);
+  for (const [w, what] of [[textWidth(tagline), tagline], [runsWidth(meta), meta.map((m) => m[0]).join("")]]) {
+    if (w > room) throw new Error(`save file line too long: ${what}`);
+  }
+  const hw = runs(fg, x0, 6, head);
+  text(fg, x0, 17, tagline, C.white);
+  runs(fg, x0, 28, meta);
 
   const parts = [frame, { layer: hi, cls: "hi" }, fg];
   const cycle = SELECT_FILES * SELECT_EACH;
@@ -780,37 +825,28 @@ function saveFile({ n, title, badge, date, tagline, meta, icon, label }) {
     `@keyframes hi{0%{opacity:1}${(100 / SELECT_FILES).toFixed(3)}%{opacity:0}100%{opacity:0}}` +
     `.hi{opacity:0;animation:hi ${cycle}s step-end ${(n - 1) * SELECT_EACH}s infinite}`;
   if (badge) {
-    const b = new Layer(W, h);
+    const b = new Layer(CW, h);
     const bw = textWidth(badge.text) + 4;
     const bx = x0 + hw + 5;
-    b.rect(bx + 1, 6, bw - 2, 9, badge.color);
-    b.rect(bx, 7, bw, 7, badge.color);
-    text(b, bx + 2, 7, badge.text, C.ink);
+    b.rect(bx + 1, 5, bw - 2, 9, badge.color);
+    b.rect(bx, 6, bw, 7, badge.color);
+    text(b, bx + 2, 6, badge.text, C.ink);
     parts.push({ layer: b, cls: "bd" });
     css += "@keyframes bd{0%{opacity:1}75%{opacity:0}100%{opacity:0}}.bd{animation:bd 1.6s step-end infinite}";
   }
-  icon.frames.forEach((S, i) => {
-    const L = new Layer(W, h);
-    L.blit(S, 5, 5);
-    parts.push({ layer: L, cls: `i${i}` });
-  });
-  css += frames("i", icon.frames.length, icon.each);
-  if (icon.extra) parts.push(...icon.extra(h));
-  css += icon.css ?? "";
-  return svg(W, h, label, parts, css);
-}
-
-function sparkles(h) {
-  const L = new Layer(W, h);
-  for (const [x, y] of [[7, 7], [26, 27]]) {
-    L.set(x, y, C.white);
-    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) L.set(x + dx, y + dy, C.yellow);
+  // the icon sits in the middle of its 26 x 26 well
+  const place = (S) => new Layer(CW, h).blit(S, 4 + Math.floor((26 - S.w) / 2), 7 + Math.floor((26 - S.h) / 2));
+  if (icon.frames.length === 1) {
+    parts.push(place(icon.frames[0]));
+  } else {
+    icon.frames.forEach((S, i) => parts.push({ layer: place(S), cls: `i${i}` }));
+    css += frames("i", icon.frames.length, icon.each);
   }
-  return [{ layer: L, cls: "sp" }];
+  return svg(CW, h, label, parts, css);
 }
 
 // ---------------------------------------------------------------------------
-// Quest log: the career in a few lines
+// Quest log: the career in a few lines, under its tab
 // ---------------------------------------------------------------------------
 
 /** A monitor with a prompt: the main quest's emblem. */
@@ -845,17 +881,23 @@ function questLog() {
     { quest: [["B.S. Microbiology → Abbott Diagnostics QC", C.white]] },
   ];
   const heightOf = (r) => (r.divider ? 7 : r.icon ? 19 : r.head ? 12 : 11);
-  let y = 6;
+  const content = rows.reduce((sum, r) => sum + heightOf(r), 0);
+  // the panel ends level with the third save file in the right column
+  const panelH = 3 * CARD_H + 2 * COL_GAP;
+  const top = TAB_H + COL_GAP;
+  let y = top + Math.floor((panelH - content) / 2) + 1;
+  if (content + 4 > panelH) throw new Error("quest log does not fit its panel");
   for (const r of rows) {
     r.y = y;
     y += heightOf(r);
   }
-  const h = y + 3;
-  const bg = new Layer(W, h);
-  box(bg, 0, 0, W, h, { rim: C.ink, edge: C.silver, fill: C.navy });
+  const h = top + panelH;
+  const bg = new Layer(CW, h);
+  drawTab(bg, 0, "QUEST LOG", "STAGE 1", "quest");
+  box(bg, 0, top, CW, panelH, { rim: C.ink, edge: C.silver, fill: C.navy });
   for (const r of rows) {
     if (r.divider) {
-      for (let x = pad; x < W - pad; x += 2) bg.set(x, r.y + 2, C.slate);
+      for (let x = pad; x < CW - pad; x += 2) bg.set(x, r.y + 2, C.slate);
       continue;
     }
     const segs = r.head ?? r.quest;
@@ -866,10 +908,10 @@ function questLog() {
       x = pad + r.icon.w + 4;
       ty = r.y + 4; // centred on the icon
     }
-    const room = W - pad - x - (r.right ? textWidth(r.right) + 8 : 0);
+    const room = CW - pad - x - (r.right ? textWidth(r.right) + 8 : 0);
     if (runsWidth(segs) > room) throw new Error(`quest log line too long: ${segs.map((p) => p[0]).join("")}`);
     runs(bg, x, ty, segs);
-    if (r.right) text(bg, W - pad - textWidth(r.right), ty, r.right, C.silver);
+    if (r.right) text(bg, CW - pad - textWidth(r.right), ty, r.right, C.silver);
     if (r.quest) text(bg, pad + 2, r.y, "▶", C.orange);
   }
   const label =
@@ -877,7 +919,7 @@ function questLog() {
     "hospital search and booking agent (118-case evals), consultation chatbot and knowledge service (RAG). " +
     "Side quest, 2024.07 to 2025.04: Beyond_Imagination, a team side project. " +
     "Prologue, 2013 to 2022: B.S. in microbiology, then QC at Abbott Diagnostics.";
-  return svg(W, h, label, [bg]);
+  return svg(CW, h, label, [bg]);
 }
 
 // ---------------------------------------------------------------------------
@@ -913,14 +955,15 @@ function button(label, iconName, { fill, light, dark, ink }) {
 const files = {
   "hero.svg": hero(),
   "quest-log.svg": questLog(),
+  "tab-files.svg": filesTab(),
   "file-passbaton.svg": saveFile({
     n: 1,
     title: "PassBaton",
     badge: { text: "NEW", color: C.orange },
     date: "2026.12",
     tagline: "Security checkup for AI-built apps",
-    meta: [["SOLO", C.cyan]],
-    icon: { frames: [0, 45, 90, 135].map(baton), each: 0.15, extra: sparkles, css: BLINK + blink("sp", 0.9) },
+    meta: [["SOLO", C.cyan], [" · ", C.silver], ["passbaton.dev", C.cyan]],
+    icon: { frames: [pixelIcon(PASSBATON_ICON)] },
     label: "File 1: PassBaton, 2026.12. Security checkup for AI-built apps. Solo project, passbaton.dev",
   }),
   "file-ohmysalary.svg": saveFile({
@@ -929,16 +972,16 @@ const files = {
     badge: { text: "LIVE", color: C.green },
     date: "2026.09",
     tagline: "Salary rank & take-home pay in Korea",
-    meta: [["SOLO", C.cyan]],
-    icon: { frames: [6, 4, 1, 4].map(coin), each: 0.18 },
+    meta: [["SOLO", C.cyan], [" · ", C.silver], ["ohmysalary.bid", C.cyan]],
+    icon: { frames: [pixelIcon(OHMYSALARY_ICON)] },
     label: "File 2: ohMySalary, 2026.09. Salary rank and take-home pay in Korea. Solo project, live at ohmysalary.bid",
   }),
   "file-doculink.svg": saveFile({
     n: 3,
     title: "DocuLink",
-    date: "Codegeist 2024",
+    date: "2024",
     tagline: "Confluence page links as a live graph",
-    meta: [["TEAM OF 5", C.cyan]],
+    meta: [["TEAM OF 5", C.cyan], [" · ", C.silver], ["Atlassian Codegeist 2024", C.cyan]],
     icon: { frames: [0, 1, 2].map(docs), each: 0.6 },
     label: "File 3: DocuLink, 2024. Confluence page links as a live graph. Team of five, Atlassian Codegeist 2024",
   }),
