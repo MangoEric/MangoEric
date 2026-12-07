@@ -9,10 +9,14 @@
 //
 //   node scripts/build-assets.mjs
 //
-// It also stamps each image link in README.md with a hash of the image.
+// Each file name carries a hash of its contents (hero.1a2b3c4d.svg), and the
+// links in README.md are rewritten to match. GitHub caches images by address
+// for a few minutes, so a changed image needs a new address to show right
+// after a push. assets/ holds only this script's output: SVGs it no longer
+// writes are deleted.
 
 import { createHash } from "node:crypto";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -1004,19 +1008,24 @@ const files = {
 };
 
 mkdirSync(OUT, { recursive: true });
+const hash = (str) => createHash("sha1").update(str).digest("hex").slice(0, 8);
+const written = new Map(); // "hero" -> "hero.1a2b3c4d.svg"
 for (const [name, content] of Object.entries(files)) {
-  writeFileSync(join(OUT, name), content);
-  console.log(`${name.padEnd(22)} ${(content.length / 1024).toFixed(1).padStart(5)} KB`);
+  const base = name.replace(/\.svg$/, "");
+  const file = `${base}.${hash(content)}.svg`;
+  writeFileSync(join(OUT, file), content);
+  written.set(base, file);
+  console.log(`${file.padEnd(30)} ${(content.length / 1024).toFixed(1).padStart(5)} KB`);
+}
+const keep = new Set(written.values());
+for (const old of readdirSync(OUT)) {
+  if (old.endsWith(".svg") && !keep.has(old)) rmSync(join(OUT, old));
 }
 
-// GitHub caches each image for a few minutes, file by file, so right after a
-// push the page can mix old and new images. A content hash in every image
-// link makes each change a new address.
 const readme = join(OUT, "..", "README.md");
-const hash = (str) => createHash("sha1").update(str).digest("hex").slice(0, 8);
-writeFileSync(
-  readme,
-  readFileSync(readme, "utf8").replace(/src="assets\/([\w-]+\.svg)(\?v=\w+)?"/g, (whole, name) =>
-    files[name] ? `src="assets/${name}?v=${hash(files[name])}"` : whole,
-  ),
-);
+const before = readFileSync(readme, "utf8");
+const after = before.replace(/src="assets\/([a-z0-9-]+?)(?:\.[0-9a-f]{8})?\.svg(?:\?v=\w+)?"/g, (whole, base) => {
+  if (!written.has(base)) throw new Error(`README.md links to an image this script does not draw: ${base}`);
+  return `src="assets/${written.get(base)}"`;
+});
+if (after !== before) writeFileSync(readme, after);
